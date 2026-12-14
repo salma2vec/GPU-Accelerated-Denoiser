@@ -1,0 +1,3 @@
+/build*/
+*.pgm
+__pycache__/

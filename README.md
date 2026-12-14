@@ -1,63 +1,69 @@
 # GPU-Accelerated Denoiser
 
-![BM3D Scheme](https://github.com/IdealisticINTJ/GPU-Accelerated-Denoiser/assets/65449934/1c900438-e871-43f5-929e-da1abcedb195)
+A two-stage collaborative image denoiser with an inspectable C++17 reference and an optional CUDA backend. The complete pipeline is implemented: local block matching, orthonormal transforms, hard thresholding, Wiener filtering, and weighted overlap-add.
 
-## Introduction
+This is a compact **BM3D-style research implementation** for grayscale additive white Gaussian noise. It uses 8x8 DCT patches and a normalized Walsh-Hadamard transform across groups of up to 16 patches. These choices differ from the full published BM3D profiles; quality should be measured for the intended data.
 
-Here we present a CUDA-accelerated implementation of the Block Matching and 3D Filtering (BM3D) image denoising method. This project offers a high-performance solution for image denoising, harnessing the computational power of NVIDIA GPUs.
+## Build and use
 
-**Author**: Salma Shaik <<salma.20bce7605@vitap.ac.in>>
+The CPU build needs CMake 3.20+ and a C++17 compiler. There are no image-library or Python runtime dependencies.
 
-## Summary
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/bm3d_denoise noisy.pgm restored.pgm 20 cpu
+./build/bm3d_benchmark cpu
+```
 
-In this project, the state-of-the-art image denoising algorithm, Block Matching and 3D Filtering (BM3D), has been successfully implemented in CUDA on NVIDIA GPUs. The implementation underwent rigorous testing and comparison with other open-source alternatives, including OpenCV. It showcases a remarkable 20% speedup compared to the latter and demonstrates real-time video denoising capabilities.
+The CLI reads grayscale P2/P5 PGM images with maxval 255, accepts fractional noise standard deviation, and writes P5. The library returns unclipped float estimates; clipping and quantization happen only when writing the image. `--basic` after the backend argument runs the first stage only.
 
-## Background
+```cpp
+#include "bm3d.hpp"
+bm3d::Options options;
+options.search_radius = 8;
+auto result = bm3d::denoise(pixels, width, height, 20.0f, options);
+// result.basic: hard-threshold estimate; result.final: Wiener estimate
+```
 
-The BM3D algorithm is a pioneering approach to image denoising that relies on collaborative filtering in the transform domain. Since its introduction in 2007, BM3D has remained the state-of-the-art method. The algorithm encompasses two steps, each comprising three main stages:
+## CUDA backend
 
-### Step 1: Block Matching
-1. **Block Matching**: Grouping similar patches in the 2D image into a 3D data array, forming what is referred to as a "group."
-2. **Collaborative Filtering**: Applying a 3D transform to the group, producing a sparse representation in the transform domain that is then filtered. An inverse transformation is used to convert the filtered data back into the image domain.
-3. **Image Reconstruction**: Redistributing the patches within each group to their original positions, with each pixel potentially undergoing multiple updates.
+```sh
+cmake -S . -B build-cuda -DBM3D_ENABLE_CUDA=ON \
+  -DCMAKE_CUDA_ARCHITECTURES=75 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-cuda --parallel
+ctest --test-dir build-cuda --output-on-failure
+./build-cuda/bm3d_denoise noisy.pgm restored.pgm 20 cuda
+```
 
-### Step 2: Final Estimate
-The algorithm repeats the three-step procedure twice. In the initial run, the noisy image undergoes processing with hard thresholding in the sparse transform, resulting in an estimated image. In the subsequent run, the same procedure is repeated with a Wiener filter replacing hard thresholding to obtain Wiener coefficients. These coefficients are then applied to the original images. The second run assumes that the energy spectrum of the first output is accurate, rendering it more efficient than hard thresholding.
+Set the architecture for your GPU. CUDA uses one 64-thread block per reference group, cooperative patch transforms, and atomic weighted accumulation. Device allocations have scoped cleanup, and copies, kernel launches, and synchronization are checked for errors. Requesting CUDA when it is unavailable raises an error.
 
-## Approach
+The CPU/CUDA equivalence test explicitly skips when no device exists. **A successful compile or a skipped test is not GPU runtime validation.** The retained measurements currently cover CPU synthetic phantoms; no GPU speedup, OpenCV comparison, real-time throughput, or natural-image quality result is claimed.
 
-### Block Matching
-The noisy image is partitioned into a set of overlapping reference patches using a sliding-window approach. Each patch has a size of 8x8 with a default stride of 3. A local window of 64x64 around the reference patch is used to search for patches that closely match the reference patch.
+## What is checked
 
-For example, in a 512x512 input image, a total of 28,561 reference patches are generated. Each CUDA thread is assigned a reference patch, and within each thread, a local window of 64x64 is used to find the closest matching patches. The distance metric employed for matching is the L2-distance in pixel space, simplifying computation and implementation.
+- DCT orthonormality, transform energy, constant-image DC coefficients, and inverse reconstruction.
+- Hadamard roundtrip for every supported group size.
+- Reference-patch inclusion, deterministic match ties, power-of-two groups, and boundary coverage.
+- Exact zero-noise identity, zero images, subnormal noise, and an analytic single-patch Wiener result.
+- Invalid dimensions, nonfinite inputs, options, and noise values.
+- A seeded known-noise phantom and the complete two-stage path.
+- CLI parsing and malformed-input behavior.
+- Eighteen CPU/CUDA comparisons on GPU-equipped machines, covering group sizes, odd dimensions, stride, and both stages.
 
-![Block Matching Example](https://github.com/IdealisticINTJ/GPU-Accelerated-Denoiser/assets/65449934/a6582b80-5e6f-4150-9786-af65a4a7639a)
+Run the sanitizer build as well:
 
-The result is a stack of patches containing the closest matching patches for each reference patch.
+```sh
+cmake -S . -B build-asan -DBM3D_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-asan --parallel
+ctest --test-dir build-asan --output-on-failure
+```
 
-## Implementation Details
+See [implementation notes](implementation_notes.md) for the numerical contract and [benchmarks](benchmarks/README.md) for reproducible CPU results. This implementation replaces the incomplete early CUDA sketch; all current entrypoints build from this repository.
 
-BM3D is a recent denoising method based on the fact that an image has a locally sparse representation in the transform domain. This sparsity is enhanced by grouping similar 2D image patches into 3D groups. In this paper, we propose an open-source implementation of the method. We discuss the choice of all parameter methods and confirm their actual optimality. The description of the method is rewritten with a new notation. We hope this new notation is more transparent than in the original paper. A final index gives nonetheless the correspondence between the new notation and the original notation.
+## References
 
-## Reference Papers
-1. [The BM3D Algorithm paper used](https://www.cs.tut.fi/~foi/GCF-BM3D/BM3D_TIP_2007.pdf)
-2. [Video denoising by sparse 3D transform-domain collaborative filtering](https://www.researchgate.net/publication/242187593_Video_denoising_by_sparse_3D_transform-domain_collaborative_filtering)
-3. [An Analysis and Implementation of the BM3D Image Denoising Method](https://www.researchgate.net/publication/289990721_An_Analysis_and_Implementation_of_the_BM3D_Image_Denoising_Method)
-4. [Adaptive BM3D Algorithm for Image Denoising Using Coefficient of Variation](https://www.semanticscholar.org/paper/Adaptive-BM3D-Algorithm-for-Image-Denoising-Using-Song-Duan/83f081604196971ca3b0841a18953ec1aefaa3e8?utm_source=direct_link)
+- Dabov, Foi, Katkovnik and Egiazarian, [Image denoising by sparse 3D transform-domain collaborative filtering](https://webpages.tuni.fi/foi/GCF-BM3D/BM3D_TIP_2007.pdf), IEEE TIP, 2007.
+- Lebrun, [An Analysis and Implementation of the BM3D Image Denoising Method](https://www.ipol.im/pub/art/2012/l-bm3d/), IPOL, 2012.
 
-## Installation and Usage
-
-For comprehensive instructions on the project and how to use BM3D-GPU, please refer to the [Documentation](implementation_notes.md).
-
-## Benchmarks
-
-To view performance benchmarks and comparisons with other implementations, please visit the [Benchmarks](benchmarks/) section.
-
-## License
-
-This project is licensed under the [MIT License](LICENSE) - see the [LICENSE](LICENSE) file for details.
-
----
-
-*Note: If you wish to contribute or report issues, please refer to our [Contribution Guidelines](CONTRIBUTING.md).*
-
+The implementation is original code written against the described mathematical operations. License: [MIT](LICENSE).

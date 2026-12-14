@@ -1,0 +1,38 @@
+name: Numerical correctness
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and test reference and CLI
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          ./build/bm3d_benchmark cpu
+      - name: Address and undefined-behavior sanitizers
+        run: |
+          cmake -S . -B build-asan -DBM3D_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-asan --parallel 2
+          ctest --test-dir build-asan --output-on-failure
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install verified CUDA 13.0 compiler components
+        run: python tools/install_cuda_ci.py "$RUNNER_TEMP/cuda"
+      - name: Compile both backends and run CPU checks
+        run: |
+          cmake -S . -B build-cuda -DBM3D_ENABLE_CUDA=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=75 -DCMAKE_CUDA_COMPILER="$RUNNER_TEMP/cuda/bin/nvcc" -DCUDAToolkit_ROOT="$RUNNER_TEMP/cuda"
+          cmake --build build-cuda --parallel 2
+          ctest --test-dir build-cuda --output-on-failure
+      # Hosted runners have no GPU. cuda_equivalence reports SKIP, not PASS.

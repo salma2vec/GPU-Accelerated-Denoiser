@@ -1,0 +1,9 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "build_type": "Release",
+  "command": "./build/bm3d_benchmark cpu",
+  "noise": "unclipped additive white Gaussian, sigma20, seeds11/29/47",
+  "scope": "end-to-end CPU per image; no GPU results; one timing per fixture, no throughput comparison"
+}

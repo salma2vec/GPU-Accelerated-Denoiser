@@ -29,3 +29,14 @@ deviations (512 intervals). Tests compare independent direct sums and a finer
 quadrature. Values above the table use a continuously anchored asymptotic inverse.
 The numerical mode requires read_sigma/gain <=64. It corrects an expectation
 mapping, not every denoising bias or arbitrary real sensor noise.
+
+## Risk estimates
+
+[Ramani, Blu and Unser (2008)](https://bigwww.epfl.ch/publications/ramani0803.html)
+provide the black-box Monte Carlo SURE approach. Here independent Rademacher
+probes use antithetic finite differences. Per-pixel SURE is residual MSE plus
+`2*sigma^2*estimated_divergence_per_pixel - sigma^2`. Tests use identity, zero,
+diagonal-linear and mean-projection controls. Probe standard error describes
+Monte Carlo divergence variation only, not total risk-estimation uncertainty.
+The Gaussian model, finite epsilon and discontinuous block matching/thresholds
+limit its interpretation for BM3D. It is not an exact quality certificate.

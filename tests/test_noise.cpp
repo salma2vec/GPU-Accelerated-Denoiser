@@ -2,6 +2,7 @@
 #include "vst.hpp"
 #include "calibration.hpp"
 #include "profile.hpp"
+#include "risk.hpp"
 #include <sstream>
 #include <cmath>
 #include <functional>
@@ -141,6 +142,29 @@ int main(int argc, char** argv) {
                                       std::string("BM3D_NOISE_PROFILE_V1\nunknown=1\n")}) {
                 rejects([&] { std::istringstream invalid(value); bm3d::read_profile(invalid); });
             }
+        });
+        test("SURE identity zero and linear analytic controls", [] {
+            const std::vector<float> image{1,2,3,4};
+            const bm3d::RiskOptions options{4, .5, 17};
+            const auto identity = bm3d::estimate_sure(image, 2, [](const auto& x) { return x; }, options);
+            check(std::abs(identity.sure_mse - 4) < 1e-12 && identity.divergence_per_pixel == 1, "identity SURE mismatch");
+            const auto zero = bm3d::estimate_sure(image, 2, [](const auto& x) { return std::vector<float>(x.size()); }, options);
+            check(zero.sure_mse == 3.5 && zero.divergence_per_pixel == 0, "zero SURE mismatch");
+            const auto half = bm3d::estimate_sure(image, 2, [](const auto& x) { auto y=x; for(auto& v:y) v*=.5; return y; }, options);
+            check(half.sure_mse == 1.875 && half.divergence_per_pixel == .5, "linear SURE mismatch");
+            check(half.denoiser_evaluations == 9 && half.probe_divergences.size() == 4, "SURE work accounting mismatch");
+            check(half.divergence_standard_error == 0, "diagonal linear probes should agree");
+        });
+        test("SURE repeatability shape and finite perturbation guards", [] {
+            std::vector<float> input(64, 8);
+            auto smooth = [](const auto& x) { double mean=0; for(auto v:x) mean+=v/x.size(); return std::vector<float>(x.size(),static_cast<float>(mean)); };
+            const bm3d::RiskOptions options{64, .5, 13};
+            const auto a=bm3d::estimate_sure(input, 1, smooth, options), b=bm3d::estimate_sure(input, 1, smooth, options);
+            check(a.probe_divergences == b.probe_divergences, "SURE probes not repeatable");
+            check(std::abs(a.divergence_per_pixel - 1./64) < .01, "nondiagonal linear trace inaccurate");
+            rejects([&] { bm3d::estimate_sure(input, 1, [](const auto&) { return std::vector<float>{1}; }); });
+            rejects([&] { bm3d::estimate_sure(std::vector<float>(8,1e6), 1, smooth, {2,1e-9,1}); });
+            rejects([&] { bm3d::estimate_sure(input, -1, smooth); });
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

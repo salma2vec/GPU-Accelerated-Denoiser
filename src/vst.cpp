@@ -1,4 +1,5 @@
 #include "vst.hpp"
+#include "detail.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -89,5 +90,40 @@ double VarianceStabilizer::expected_transform(double signal) const {
 }
 double VarianceStabilizer::stabilized_sigma() const {
     return model_.gain > 0 || model_.read_sigma > 0 ? 1. : 0.;
+}
+bool VarianceStabilizer::uses_asymptotic_inverse(double value) const {
+    return model_.gain > 0 && value > expectation_.back();
+}
+Options unit_noise_options() {
+    Options options;
+    options.hard_match_mse = 4.f;
+    options.wiener_match_mse = .64f;
+    return options;
+}
+NoiseResult denoise_noise(const std::vector<float>& observed, int width, int height,
+                         const NoiseModel& model, const Options& options, Backend backend, InverseMode inverse) {
+    detail::validate(observed, width, height, 0, options);
+    VarianceStabilizer transform(model);
+    std::vector<float> stabilized;
+    stabilized.reserve(observed.size());
+    NoiseResult result;
+    result.stabilized_noise_sigma = transform.stabilized_sigma();
+    for (float value : observed) {
+        const double transformed = transform.forward(value);
+        if (model.gain > 0 && transformed == 0) ++result.clipped_transform_inputs;
+        stabilized.push_back(static_cast<float>(transformed));
+    }
+    result.estimate = denoise(stabilized, width, height, static_cast<float>(result.stabilized_noise_sigma), options, backend);
+    for (auto* image : {&result.estimate.basic, &result.estimate.final}) {
+        for (float& value : *image) {
+            if (inverse == InverseMode::expectation && transform.uses_asymptotic_inverse(value))
+                ++result.asymptotic_inverse_outputs;
+            const double estimate = transform.inverse(value, inverse);
+            if (!std::isfinite(estimate) || std::abs(estimate) > 1e12)
+                throw std::runtime_error("inverse estimate overflow");
+            value = static_cast<float>(estimate);
+        }
+    }
+    return result;
 }
 } // namespace bm3d

@@ -11,8 +11,22 @@ static void rejects(const std::function<void()>& fn) {
     try { fn(); } catch (const std::invalid_argument&) { return; }
     throw std::runtime_error("invalid argument accepted");
 }
-int main() {
+int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "--cuda") {
+            if (!bm3d::cuda_available()) { std::cout << "SKIP: no CUDA device/backend\n"; return 77; }
+            for (auto model : {bm3d::NoiseModel{1., .5, 2.}, bm3d::NoiseModel{2., 1., 7.}, bm3d::NoiseModel{0., 3., 0.}}) {
+                const auto noisy = bm3d::simulate_noise(std::vector<float>(17 * 19, 20), model, 37);
+                auto options = bm3d::unit_noise_options(); options.search_radius = 3;
+                const auto cpu = bm3d::denoise_noise(noisy, 17, 19, model, options);
+                const auto gpu = bm3d::denoise_noise(noisy, 17, 19, model, options, bm3d::Backend::cuda);
+                for (std::size_t i = 0; i < noisy.size(); ++i) {
+                    check(std::abs(cpu.estimate.basic[i] - gpu.estimate.basic[i]) < .05, "noise basic CPU/CUDA mismatch");
+                    check(std::abs(cpu.estimate.final[i] - gpu.estimate.final[i]) < .05, "noise final CPU/CUDA mismatch");
+                }
+            }
+            std::cout << "PASS 3 noise-aware CPU/CUDA cases\n"; return 0;
+        }
         int count = 0;
         auto test = [&](const char* name, const std::function<void()>& fn) { fn(); ++count; std::cout << "PASS " << name << '\n'; };
         test("Poisson Gaussian mean variance and seeded repeatability", [] {
@@ -69,6 +83,26 @@ int main() {
             rejects([] { bm3d::VarianceStabilizer invalid({.01, 10, 0}); });
             bm3d::VarianceStabilizer gaussian({0., 2., 3.});
             check(gaussian.inverse(gaussian.forward(13)) == 10, "Gaussian offset/scale mismatch");
+        });
+        test("noise wrapper Gaussian equivalence and offset units", [] {
+            const auto observed = bm3d::simulate_noise(std::vector<float>(64, 25), {0, 2, 5}, 16);
+            auto normalized = observed;
+            for (float& x : normalized) x = (x - 5) / 2;
+            const auto reference = bm3d::denoise(normalized, 8, 8, 1, bm3d::unit_noise_options());
+            const auto result = bm3d::denoise_noise(observed, 8, 8, {0, 2, 5});
+            for (std::size_t i = 0; i < observed.size(); ++i)
+                check(std::abs(result.estimate.final[i] - 2 * reference.final[i]) < 1e-5, "Gaussian wrapper units mismatch");
+            const auto identity = bm3d::denoise_noise(std::vector<float>(64, 30), 8, 8, {0, 0, 5});
+            check(identity.estimate.final == std::vector<float>(64, 25), "noiseless offset removal failed");
+        });
+        test("Poisson Gaussian wrapper finite and improves fixed phantom", [] {
+            const std::vector<float> clean(16 * 16, 12);
+            const auto observed = bm3d::simulate_noise(clean, {1., .5, 2.}, 47);
+            const auto result = bm3d::denoise_noise(observed, 16, 16, {1., .5, 2.});
+            auto centered = observed; for (auto& x : centered) x -= 2;
+            check(bm3d::psnr(clean, result.estimate.final, 32) > bm3d::psnr(clean, centered, 32) + 3, "fixed phantom did not improve");
+            for (float x : result.estimate.final) check(std::isfinite(x) && x >= 0, "invalid latent signal");
+            rejects([&] { bm3d::denoise_noise(observed, 8, 8, {1., .5, 2.}); });
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

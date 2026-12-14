@@ -1,4 +1,5 @@
 #include "noise.hpp"
+#include "vst.hpp"
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -37,6 +38,37 @@ int main() {
             rejects([] { bm3d::sample_moments({1}); });
             const auto moments = bm3d::sample_moments({1, 2, 3});
             check(moments.mean == 2 && moments.variance == 1, "unbiased sample variance mismatch");
+        });
+        test("low-count expectation inverse and algebraic bias", [] {
+            bm3d::VarianceStabilizer transform({1., 0., 0.});
+            for (double mean : {0., .05, .2, .8, 2., 10., 80., 500.}) {
+                // Independent direct Poisson summation at the requested mean.
+                double probability = std::exp(-mean), expectation = probability * 2 * std::sqrt(.375);
+                for (int k = 1; k < 900; ++k) {
+                    probability *= mean / k;
+                    expectation += probability * 2 * std::sqrt(k + .375);
+                }
+                check(std::abs(transform.inverse(expectation) - mean) < .001, "expectation inverse error");
+            }
+            const double z = transform.expected_transform(.8);
+            check(std::abs(transform.inverse(z) - .8) < 1e-10, "table inversion mismatch");
+            check(std::abs(transform.inverse(z, bm3d::InverseMode::algebraic) - .8) > .1, "low-count algebraic bias missing");
+            check(transform.inverse(-1) == 0, "negative stabilized estimate was not clamped");
+        });
+        test("Gaussian quadrature convergence and monotone inverse", [] {
+            bm3d::VarianceStabilizer coarse({2., 1., 7.}, 1025, 512);
+            bm3d::VarianceStabilizer fine({2., 1., 7.}, 2049, 2048);
+            for (double signal : {0., .1, 1., 10., 100., 900.}) {
+                check(std::abs(coarse.inverse(fine.expected_transform(signal)) - signal) < .003, "quadrature convergence failed");
+            }
+            double previous = 0;
+            for (int i = 0; i <= 600; ++i) {
+                const double value = coarse.inverse(i / 10.);
+                check(value >= previous, "inverse not monotone"); previous = value;
+            }
+            rejects([] { bm3d::VarianceStabilizer invalid({.01, 10, 0}); });
+            bm3d::VarianceStabilizer gaussian({0., 2., 3.});
+            check(gaussian.inverse(gaussian.forward(13)) == 10, "Gaussian offset/scale mismatch");
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

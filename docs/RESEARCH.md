@@ -18,3 +18,14 @@ excludes the offset. Simulation assumes independent pixels with no clipping,
 quantization, color processing or spatially correlated noise. Seeded samples are
 repeatable with the same C++ standard-library implementation; distribution
 algorithms are not promised to be bit-identical across different libraries.
+
+## Numerical inverse
+
+The generalized Anscombe transform uses `2*sqrt(max((y-offset)/gain + 3/8 +
+(read_sigma/gain)^2, 0))`. The expectation inverse uses a monotone table on mean
+photon counts 0..512, a quadratic 1,025-point grid, Poisson mass truncated at
+`512 + 12*sqrt(513) + 32`, and Simpson integration over +/-8 Gaussian standard
+deviations (512 intervals). Tests compare independent direct sums and a finer
+quadrature. Values above the table use a continuously anchored asymptotic inverse.
+The numerical mode requires read_sigma/gain <=64. It corrects an expectation
+mapping, not every denoising bias or arbitrary real sensor noise.

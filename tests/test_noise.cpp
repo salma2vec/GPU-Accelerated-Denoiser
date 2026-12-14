@@ -166,6 +166,20 @@ int main(int argc, char** argv) {
             rejects([&] { bm3d::estimate_sure(std::vector<float>(8,1e6), 1, smooth, {2,1e-9,1}); });
             rejects([&] { bm3d::estimate_sure(input, -1, smooth); });
         });
+        test("risk selection uses common probes and retains every candidate", [] {
+            auto options = bm3d::unit_noise_options(); options.search_radius=0; options.max_group=1;
+            auto second=options; second.hard_threshold=3.5;
+            const auto observed=bm3d::simulate_noise(std::vector<float>(64,10), {0,1,0}, 37);
+            const auto selection=bm3d::select_options(observed,8,8,1,{{"first",options},{"second",second}}, {3,.1,42});
+            check(selection.candidates.size()==2 && selection.denoiser_evaluations==14, "selection accounting mismatch");
+            const auto expected=bm3d::denoise(observed,8,8,1,selection.candidates[selection.selected_index].options);
+            check(selection.selected_result.final==expected.final, "selected estimate differs from recorded options");
+            check(selection.candidates[selection.selected_index].risk.sure_mse <= selection.candidates[1-selection.selected_index].risk.sure_mse, "selection not minimum estimated risk");
+            const auto duplicate=bm3d::select_options(observed,8,8,1,{{"a",options},{"b",options}}, {3,.1,42});
+            check(duplicate.selected_index==0, "tie order changed");
+            check(duplicate.candidates[0].risk.probe_divergences==duplicate.candidates[1].risk.probe_divergences, "common probes not reused");
+            rejects([&] { bm3d::select_options(observed,8,8,1,{{"same",options},{"same",second}}); });
+        });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }
 }

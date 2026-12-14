@@ -40,3 +40,9 @@ diagonal-linear and mean-projection controls. Probe standard error describes
 Monte Carlo divergence variation only, not total risk-estimation uncertainty.
 The Gaussian model, finite epsilon and discontinuous block matching/thresholds
 limit its interpretation for BM3D. It is not an exact quality certificate.
+
+Candidate selection uses the same probe seed and epsilon for every option set,
+retains every estimated risk and returns the exact unperturbed output of its
+selected option. Ties retain the earlier candidate. Selecting the minimum noisy
+estimate can be optimistic; reported selected SURE is not an unbiased post-selection
+MSE claim. Independent clean-data evaluation is retained separately.

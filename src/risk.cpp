@@ -1,4 +1,6 @@
 #include "risk.hpp"
+#include "detail.hpp"
+#include <set>
 #include <cmath>
 #include <random>
 #include <stdexcept>
@@ -52,5 +54,34 @@ RiskEstimate estimate_sure(const std::vector<float>& observed, double sigma,
     result.sure_mse = result.residual_mse + 2*sigma*sigma*mean - sigma*sigma;
     if (!std::isfinite(result.sure_mse)) throw std::runtime_error("nonfinite SURE result");
     return result;
+}
+RiskSelection select_options(const std::vector<float>& observed, int width, int height, float sigma,
+                             const std::vector<OptionCandidate>& candidates, const RiskOptions& risk, Backend backend) {
+    if (candidates.empty() || candidates.size() > 64) throw std::invalid_argument("need 1..64 candidate option sets");
+    std::set<std::string> labels;
+    for (const auto& candidate : candidates) {
+        if (candidate.label.empty() || candidate.label.size() > 80 || !labels.insert(candidate.label).second)
+            throw std::invalid_argument("candidate labels must be unique nonempty strings of at most 80 bytes");
+        detail::validate(observed, width, height, sigma, candidate.options);
+    }
+    RiskSelection selection;
+    double best = 0;
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        Result base;
+        bool first = true;
+        auto denoiser = [&](const auto& image) {
+            auto output = denoise(image, width, height, sigma, candidates[i].options, backend);
+            if (first) { base = output; first = false; }
+            return output.final;
+        };
+        // Reset the same seed for every candidate: common random probes.
+        const auto estimate = estimate_sure(observed, sigma, denoiser, risk);
+        selection.candidates.push_back({candidates[i].label, candidates[i].options, estimate});
+        selection.denoiser_evaluations += estimate.denoiser_evaluations;
+        if (i == 0 || estimate.sure_mse < best) {
+            best = estimate.sure_mse; selection.selected_index = i; selection.selected_result = std::move(base);
+        }
+    }
+    return selection;
 }
 } // namespace bm3d

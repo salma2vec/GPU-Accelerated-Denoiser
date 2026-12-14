@@ -2,6 +2,7 @@
 #include "bm3d.hpp"
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace bm3d {
@@ -20,4 +21,15 @@ struct RiskEstimate {
 // discontinuities, finite epsilon and model mismatch can bias this diagnostic.
 RiskEstimate estimate_sure(const std::vector<float>& observed, double sigma,
                           const Denoiser& denoiser, const RiskOptions& options = {});
+struct OptionCandidate { std::string label; Options options; };
+struct CandidateRisk { std::string label; Options options; RiskEstimate risk; };
+struct RiskSelection {
+    std::size_t selected_index = 0;
+    std::vector<CandidateRisk> candidates;
+    Result selected_result;
+    int denoiser_evaluations = 0;
+};
+RiskSelection select_options(const std::vector<float>& observed, int width, int height, float sigma,
+                             const std::vector<OptionCandidate>& candidates,
+                             const RiskOptions& risk = {}, Backend backend = Backend::cpu);
 } // namespace bm3d

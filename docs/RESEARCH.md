@@ -1,0 +1,20 @@
+# Noise-aware collaborative denoising
+
+[Herbreteau and Unser, ICCV 2025](https://arxiv.org/abs/2407.17399) motivate
+separating a noise transformation from a frozen Gaussian denoiser. Their
+Noise2VST learns a model-free transform. This extension instead uses an explicit
+Poisson-Gaussian observation model and independently calibrated parameters; it
+does not implement Noise2VST or claim its real-image results.
+
+[Mäkitalo and Foi's inversion work](https://webpages.tuni.fi/foi/invansc/index.html)
+explains why directly undoing a nonlinear variance transform can be biased at
+low photon counts. The numerical implementation here is independently written;
+no restricted reference software is copied. Numerical truncation, interpolation
+and finite-count limitations are part of the public contract.
+
+Noise units are `observation = gain * Poisson(signal / gain) + Gaussian(0,
+read_sigma^2) + offset`. Gain zero denotes Gaussian-only noise. The latent signal
+excludes the offset. Simulation assumes independent pixels with no clipping,
+quantization, color processing or spatially correlated noise. Seeded samples are
+repeatable with the same C++ standard-library implementation; distribution
+algorithms are not promised to be bit-identical across different libraries.

@@ -3,6 +3,7 @@
 #include "calibration.hpp"
 #include "profile.hpp"
 #include "risk.hpp"
+#include "coverage.hpp"
 #include <sstream>
 #include <cmath>
 #include <functional>
@@ -179,6 +180,26 @@ int main(int argc, char** argv) {
             check(duplicate.selected_index==0, "tie order changed");
             check(duplicate.candidates[0].risk.probe_divergences==duplicate.candidates[1].risk.probe_divergences, "common probes not reused");
             rejects([&] { bm3d::select_options(observed,8,8,1,{{"same",options},{"same",second}}); });
+        });
+        test("finite-sample image-level residual quantile and held-out audit", [] {
+            std::vector<bm3d::ResidualExample> examples;
+            for (int i=1; i<=9; ++i) examples.push_back({std::to_string(i),{0,0},{0,static_cast<float>(i)}});
+            const auto calibration=bm3d::calibrate_residuals(examples,.2);
+            check(calibration.order_rank==8 && calibration.radius && *calibration.radius==8, "finite-sample rank incorrect");
+            const auto audit=bm3d::audit_coverage(calibration,{{"held1",{0,0},{0,8}},{"held2",{0,0},{0,9}}});
+            check(audit.bounded && audit.count==2 && audit.covered==1, "coverage outcome incorrect");
+            rejects([&] { bm3d::audit_coverage(calibration,{{"1",{0},{0}}}); });
+            auto changed=calibration; changed.radius=7;
+            rejects([&] { bm3d::audit_coverage(changed,{{"held",{0},{0}}}); });
+        });
+        test("insufficient calibration returns unbounded region", [] {
+            const auto calibration=bm3d::calibrate_residuals({{"one",{0},{1}},{"two",{0},{2}}},.1);
+            check(calibration.order_rank==3 && !calibration.radius, "insufficient data should be unbounded");
+            const auto audit=bm3d::audit_coverage(calibration,{{"held",{0},{1000}}});
+            check(!audit.bounded && audit.covered==1, "unbounded audit mislabeled");
+            check(!bm3d::calibrate_residuals({},.1).radius, "empty calibration should be unbounded");
+            rejects([] { bm3d::calibrate_residuals({{"x",{0},{1}},{"x",{0},{2}}},.1); });
+            rejects([] { bm3d::maximum_residual({0},{1,2}); });
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

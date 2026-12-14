@@ -46,3 +46,14 @@ retains every estimated risk and returns the exact unperturbed output of its
 selected option. Ties retain the earlier candidate. Selecting the minimum noisy
 estimate can be optimistic; reported selected SURE is not an unbiased post-selection
 MSE claim. Independent clean-data evaluation is retained separately.
+
+## Image-level residual calibration
+
+[Angelopoulos and Bates](https://arxiv.org/abs/2107.07511) describe split-conformal
+order statistics. Each calibration image contributes its maximum absolute pixel
+residual. The radius is the `ceil((n+1)*(1-alpha))`-th ordered score, with an
+unbounded region when that rank exceeds n. The target event covers every pixel
+of a new image. This requires exchangeable calibration/new examples and an
+estimator fixed independently of those calibration examples. It is marginal
+coverage, not per-scene, conditional or shifted-distribution coverage. IDs are
+checked for overlap; the caller remains responsible for genuinely disjoint data.

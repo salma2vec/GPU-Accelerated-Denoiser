@@ -86,6 +86,9 @@ int main(int argc, char** argv) {
                 check(value >= previous, "inverse not monotone"); previous = value;
             }
             rejects([] { bm3d::VarianceStabilizer invalid({.01, 10, 0}); });
+            rejects([] { bm3d::VarianceStabilizer({1e-320, 0, 0}).forward(1); });
+            rejects([] { bm3d::VarianceStabilizer({0, 1e-320, 0}).forward(1); });
+            rejects([] { bm3d::VarianceStabilizer({0, 1e-320, 0}).expected_transform(1); });
             bm3d::VarianceStabilizer gaussian({0., 2., 3.});
             check(gaussian.inverse(gaussian.forward(13)) == 10, "Gaussian offset/scale mismatch");
         });

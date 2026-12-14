@@ -771,4 +771,4 @@
 <rect x="747" y="265" width="15" height="15" fill="#b4b4b4"/>
 <rect x="762" y="265" width="15" height="15" fill="#b9b9b9"/>
 <rect x="777" y="265" width="15" height="15" fill="#bdbdbd"/>
-<text x="12" y="302" fill="#d1d5db" font-family="sans-serif" font-size="12">Seed1001, model1. Display clipped to0..32; reported PSNR uses unclipped floating-point estimates.</text></svg>
+<text x="12" y="302" fill="#d1d5db" font-family="sans-serif" font-size="12">Seed 1001, model 1. Display clipped to 0..32; reported PSNR uses unclipped floating-point estimates.</text></svg>

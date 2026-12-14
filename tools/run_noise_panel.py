@@ -57,7 +57,7 @@ def summarize(output, binary=None):
         for i, value in enumerate(row[key]):
             shade = round(max(0., min(1., value/32))*255)
             svg.append(f'<rect x="{column*270+12+(i%16)*15}" y="{40+(i//16)*15}" width="15" height="15" fill="#{shade:02x}{shade:02x}{shade:02x}"/>')
-    svg.append('<text x="12" y="302" fill="#d1d5db" font-family="sans-serif" font-size="12">Seed1001, model1. Display clipped to0..32; reported PSNR uses unclipped floating-point estimates.</text></svg>')
+    svg.append('<text x="12" y="302" fill="#d1d5db" font-family="sans-serif" font-size="12">Seed 1001, model 1. Display clipped to 0..32; reported PSNR uses unclipped floating-point estimates.</text></svg>')
     (output / 'preview.svg').write_text('\n'.join(svg) + '\n')
     return summary
 

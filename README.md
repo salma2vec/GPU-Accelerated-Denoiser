@@ -1,27 +1,50 @@
 # GPU-Accelerated Denoiser
 
-Two-stage collaborative image denoising in C++17, with a CPU reference and an optional CUDA backend.
+Collaborative grayscale denoising with an explicit noise model, calibration and
+risk diagnostics. C++17 CPU reference + optional CUDA backend.
 
-The pipeline groups similar 8x8 patches, applies an orthonormal DCT within each patch and a normalized Hadamard transform across each group, then reconstructs by weighted overlap-add. Hard thresholding produces the basic estimate; a second pass uses it for Wiener filtering. CUDA assigns one 64-thread block per reference group and accumulates overlapping estimates atomically.
+The core groups 8x8 patches, applies orthonormal DCT/Hadamard transforms and
+reconstructs by weighted overlap-add. Hard thresholding produces a basic estimate;
+a second pass performs Wiener filtering. CUDA assigns one 64-thread block per
+reference group and accumulates overlapping estimates atomically.
+
+The extension models shot noise, Gaussian read noise and sensor offset. Repeated
+flat exposures fit nonnegative noise parameters with robust residual diagnostics.
+A generalized variance transform wraps the Gaussian denoiser; a numerical
+expectation inverse handles low counts, with a documented asymptotic extension.
+Portable profiles preserve the sensor units.
+
+For Gaussian profiles, common-probe Monte Carlo SURE compares option sets and
+retains every estimate. Image-level residual calibration uses finite-sample order
+statistics and returns an unbounded region when data are insufficient.
 
 ## Build and run
 
-Requires CMake 3.20+ and a C++17 compiler:
+CMake 3.20+, a C++17 compiler and Python for integration tests:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-./build/bm3d_benchmark cpu
-./build/bm3d_denoise noisy.pgm restored.pgm 20 cpu
+python tools/run_noise_panel.py --binary build/bm3d_noise_benchmark --output benchmarks/new-run
 ```
 
-The CLI reads 8-bit grayscale PGM files. Noise sigma may be fractional; `--basic` after the backend argument selects the first stage. Enable CUDA with `-DBM3D_ENABLE_CUDA=ON` and set `CMAKE_CUDA_ARCHITECTURES` for your GPU.
+`bm3d_calibrate` fits a profile from repeated-flat CSV data. `bm3d_audit` reads
+floating-point images and emits latent-signal estimates + JSON diagnostics.
+The original PGM CLI remains available. See [usage and units](docs/NOISE_WORKFLOW.md).
 
-## Results
+## Evidence
 
-[Nine retained CPU runs](benchmarks/README.md) use three 48x51 synthetic phantoms, three seeds, and Gaussian noise at sigma 20. Noisy PSNR was 22.02 to 22.03 dB; final ranges were **39.57 to 41.87 dB** for constant images, **28.83 to 29.71 dB** for blocks, and **35.32 to 35.54 dB** for gradient + sine.
+The [retained panel](benchmarks/noise_panel_v1/README.md) contains 36 synthetic
+quality cases, eight risk-selection cases and separate residual-calibration/test
+seeds. Calibrated VST averages 31.625 dB PSNR versus 30.881 dB for its global-sigma
+Gaussian baseline. All per-case outcomes remain visible, including baseline wins
+and imperfect risk selections.
 
-Eleven numerical cases, seven CLI cases, and sanitizer checks passed. The CUDA backend compiled with NVIDIA CUDA 13.0.88; GPU execution remains unmeasured. Scope: a BM3D-style grayscale implementation with these transform choices; synthetic results do not establish natural-image quality or GPU speedup.
+CPU numerical, CLI, report-recomputation and sanitizer checks run in CI. CUDA
+13.0 compilation is checked; GPU runtime remains unmeasured. The tests establish
+neither natural-image quality nor GPU speedup.
 
-[Numerical contract](implementation_notes.md) / [Dabov et al., BM3D](https://webpages.tuni.fi/foi/GCF-BM3D/BM3D_TIP_2007.pdf) / [Lebrun's analysis](https://www.ipol.im/pub/art/2012/l-bm3d/) / [MIT license](LICENSE).
+[Research sources](docs/RESEARCH.md) / [Numerical contract](implementation_notes.md) /
+[Dabov et al., BM3D](https://webpages.tuni.fi/foi/GCF-BM3D/BM3D_TIP_2007.pdf) /
+[Lebrun's analysis](https://www.ipol.im/pub/art/2012/l-bm3d/) / [MIT license](LICENSE).

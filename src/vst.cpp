@@ -61,8 +61,11 @@ VarianceStabilizer::VarianceStabilizer(NoiseModel model, int grid_points, int ga
 double VarianceStabilizer::forward(double observation) const {
     if (!std::isfinite(observation) || std::abs(observation) > 1e12)
         throw std::invalid_argument("observation must be finite with magnitude <=1e12");
-    if (model_.gain == 0) return (observation - model_.offset) / (model_.read_sigma > 0 ? model_.read_sigma : 1.);
-    return 2 * std::sqrt(std::max((observation - model_.offset) / model_.gain + .375 + normalized_read_ * normalized_read_, 0.));
+    const double transformed = model_.gain == 0
+        ? (observation - model_.offset) / (model_.read_sigma > 0 ? model_.read_sigma : 1.)
+        : 2 * std::sqrt(std::max((observation - model_.offset) / model_.gain + .375 + normalized_read_ * normalized_read_, 0.));
+    if (!std::isfinite(transformed)) throw std::invalid_argument("noise scale is too small for finite transformed observations");
+    return transformed;
 }
 double VarianceStabilizer::inverse(double stabilized, InverseMode mode) const {
     if (!std::isfinite(stabilized) || std::abs(stabilized) > 1e12)
@@ -83,7 +86,11 @@ double VarianceStabilizer::inverse(double stabilized, InverseMode mode) const {
 }
 double VarianceStabilizer::expected_transform(double signal) const {
     model_.variance(signal);
-    if (model_.gain == 0) return signal / (model_.read_sigma > 0 ? model_.read_sigma : 1.);
+    if (model_.gain == 0) {
+        const double expectation = signal / (model_.read_sigma > 0 ? model_.read_sigma : 1.);
+        if (!std::isfinite(expectation)) throw std::invalid_argument("noise scale is too small for a finite expectation");
+        return expectation;
+    }
     const double photons = signal / model_.gain;
     if (photons > max_photons) throw std::invalid_argument("expectation lookup limited to 512 mean photons");
     return interpolate(photons_, expectation_, photons);

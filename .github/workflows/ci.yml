@@ -16,6 +16,7 @@ jobs:
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
           ./build/bm3d_benchmark cpu
+          python tools/run_noise_panel.py --binary build/bm3d_noise_benchmark --output benchmark-ci
       - name: Address and undefined-behavior sanitizers
         run: |
           cmake -S . -B build-asan -DBM3D_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug

@@ -1,6 +1,8 @@
 #include "noise.hpp"
 #include "vst.hpp"
 #include "calibration.hpp"
+#include "profile.hpp"
+#include <sstream>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -129,6 +131,16 @@ int main(int argc, char** argv) {
             rejects([] { bm3d::fit_noise({{100,2,4},{100,2,4},{100,2,4}}); });
             rejects([] { bm3d::fit_noise({{1,0,1},{100,1,2},{100,2,3}}); });
             rejects([] { bm3d::fit_noise({{100,0,-1},{100,1,2},{100,2,3}}); });
+        });
+        test("portable profile roundtrip and strict schema", [] {
+            std::stringstream stream;
+            bm3d::write_profile(stream, {{1.7, 2.3, -4.}, 5});
+            const auto loaded = bm3d::read_profile(stream);
+            check(loaded.model.gain == 1.7 && loaded.model.read_sigma == 2.3 && loaded.model.offset == -4 && loaded.calibration_groups == 5, "profile roundtrip failed");
+            for (const auto& value : {std::string("BM3D_NOISE_PROFILE_V1\ngain=1\ngain=2\n"),
+                                      std::string("BM3D_NOISE_PROFILE_V1\nunknown=1\n")}) {
+                rejects([&] { std::istringstream invalid(value); bm3d::read_profile(invalid); });
+            }
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }

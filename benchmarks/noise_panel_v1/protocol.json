@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "compiler": "14.2.0",
+  "backend": "cpu",
+  "gpu_runtime_tested": false,
+  "dimensions": [
+    16,
+    16
+  ],
+  "peak_for_psnr": 32,
+  "quality_seeds": [
+    1001,
+    1002,
+    1003,
+    1004
+  ],
+  "risk_observation_seeds": [
+    5001,
+    5002,
+    5003,
+    5004
+  ],
+  "risk_probe_seed": 77,
+  "risk_probes": 4,
+  "risk_epsilon": 0.15,
+  "fixed_options": {
+    "stride": 4,
+    "search_radius": 3,
+    "max_group": 8,
+    "hard_threshold": 2.7,
+    "hard_match_mse": 4,
+    "wiener_match_mse": 0.64
+  },
+  "phantoms": {
+    "0": "constant 12",
+    "1": "vertical edge: x<8 =>2, otherwise25",
+    "2": "ramp:1+1.5*x+0.4*y"
+  },
+  "calibration": "six repeated flat levels,8192 samples each; independently seeded; known offset supplied",
+  "global_gaussian_baseline": "sigma from known noise variance at observed centered mean; matching thresholds scaled by sigma squared",
+  "coverage_scope": "fixed edge phantom; known model0; frozen options; calibration seeds10000..10018,test20000..20039; exchangeability assumed for independent synthetic noise",
+  "source_sha256": {
+    "CMakeLists.txt": "c2d5676037579ec89a8bae064a501909f8315eb2f5f9d89ab1200a78b2a28640",
+    "examples/benchmark.cpp": "e049f2bbfcc7de39aa818e6eb1e8514dd36ffbc8d7da748c0dddfc4dbd805ad9",
+    "examples/noise_benchmark.cpp": "f688602cc906d3576f65b57f7f795a62857b69815c2f3d96bc361897e560b680",
+    "include/bm3d.hpp": "ec0a73556998c00ed7462eb2d2b8c20b5c5b0a32d6871c311eb926286e54b414",
+    "include/calibration.hpp": "c1595149e28fb1600b508a3800f6a16dceaac772ff20420909202150179b1897",
+    "include/coverage.hpp": "5c7c95b36ad3d688a8d4e3c828b12c3f2c399abce4cc03041592db72cb645352",
+    "include/noise.hpp": "8883ab407290f228dbf153370a69dffed62d442c7c01dc5bba7052e18f023391",
+    "include/profile.hpp": "a83fcb5e41761231b998a9e530f67bdd11e69eda2923cc330694c60498d0670e",
+    "include/risk.hpp": "2b76b6640a2ce350e9fc32f1622f59abaaf6baaf6a8c66f85582352313aefec8",
+    "include/vst.hpp": "7bddd88ad322ac0466780215791f37506adf4329bbb35d0f3fb665a7bcdcda8c",
+    "src/bm3d.cpp": "d5a37ccd6f8c3beec7f99a3745faeaa8bbd0244a90883c325b45c520c2dfb7bc",
+    "src/bm3d_calibrate.cpp": "c1094594673dc17fd4894a765734d283c95253fd33fe265fddc14229e5c9a843",
+    "src/bm3d_denoise.cpp": "674a34f869091c2e86b85e49bedf51bdaf2a85549e09fbb8f43a971de858af61",
+    "src/calibration.cpp": "fbf77acbf482c17f851023dd786a4f17bae593c4bf4490931f3983ca3f74e048",
+    "src/coverage.cpp": "ecd879167c50ae296eab19f1121d4d3d7d5567a7df372589299c081f35e77b6b",
+    "src/cuda.cu": "8938fb426b22638cc3899d0a5ffa7f56f1161f541cab56f4b58bb9eb90fbed30",
+    "src/detail.hpp": "1f65a51ab5d90ff9a877d68fd016f1a3afbf5fd0b5f70254295e4eff4b16251f",
+    "src/noise.cpp": "4241ca09035f2f7a371d1ddd4094f1963bbcfbc6bad2e4a7598dc80c7507d5bb",
+    "src/profile.cpp": "5016366e4ba583be207c2c69fa40a93869533ac64b84421cc00d25ed2cececb3",
+    "src/risk.cpp": "02c0122ba13a8c9b13d3c32909d8b8a8e418c41c087e07ad146a04680164239f",
+    "src/vst.cpp": "1b33700ed1887f936f64438dabde43b95af499a1acdb09009dab183a27e96db1",
+    "tests/test_bm3d.cpp": "e68dc2b980bd5ae99bf79612607eba354501376b9749875537534ebeac9cfb0d",
+    "tests/test_calibration_cli.py": "e002571ccbbdabbcecea17037df93c6a7c9b524466cffcb11027237825515013",
+    "tests/test_cli.py": "e0431076bc26f3a5ed30090adb8b9ae8fc32033cc28b7d94af1299b76de156eb",
+    "tests/test_noise.cpp": "c2d6e15d589d956491daa9b37cab65a7d8cf984df09c73aab259291bf369dc77",
+    "tools/install_cuda_ci.py": "63eee59f558124a7aabded1c6ee2617a5d64e852963f164aa9321b6e6b4dcfc2",
+    "tools/run_noise_panel.py": "f98c591d4a09a30407108d4a954d5d30500901868b2a7daa7121b0eaac961786"
+  },
+  "binary_sha256": "ac36f29275e2a67e33be2ffd9b975dd1582ca21481d6ae3d8700bb827a3c7fb8"
+}

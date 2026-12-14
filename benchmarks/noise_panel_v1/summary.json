@@ -1,0 +1,31 @@
+{
+  "quality_rows": 36,
+  "mean_psnr": {
+    "noisy_psnr": 19.668549209287253,
+    "global_gaussian_psnr": 30.88052220054832,
+    "vst_known_psnr": 31.6284714376691,
+    "vst_calibrated_psnr": 31.62507355071423,
+    "vst_algebraic_psnr": 31.22474256323714
+  },
+  "known_vst_better_than_global_gaussian": 26,
+  "calibrated_vst_better_than_noisy": 36,
+  "risk_rows": 8,
+  "selected_actual_mse": 0.8413262528857195,
+  "fixed_default_actual_mse": 0.9823973463544312,
+  "oracle_best_actual_mse": 0.6065273341122982,
+  "selected_oracle_winners": 4,
+  "coverage": {
+    "model": 0,
+    "phantom": 1,
+    "calibration_seed_start": 10000,
+    "calibration_count": 19,
+    "test_seed_start": 20000,
+    "test_count": 40,
+    "alpha": 0.1,
+    "rank": 18,
+    "radius": 7.755626678466797,
+    "covered": 39,
+    "observed_fraction": 0.975
+  },
+  "scope": "Synthetic independent noise; fixed 16x16 phantoms; CPU only; no natural-image or GPU performance claim"
+}

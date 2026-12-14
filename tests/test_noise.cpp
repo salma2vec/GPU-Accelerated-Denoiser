@@ -1,5 +1,6 @@
 #include "noise.hpp"
 #include "vst.hpp"
+#include "calibration.hpp"
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -103,6 +104,31 @@ int main(int argc, char** argv) {
             check(bm3d::psnr(clean, result.estimate.final, 32) > bm3d::psnr(clean, centered, 32) + 3, "fixed phantom did not improve");
             for (float x : result.estimate.final) check(std::isfinite(x) && x >= 0, "invalid latent signal");
             rejects([&] { bm3d::denoise_noise(observed, 8, 8, {1., .5, 2.}); });
+        });
+        test("nonnegative robust shot/read calibration and held-out flat", [] {
+            std::vector<bm3d::FlatObservation> exact;
+            for (double signal : {0., 2., 10., 30., 60., 120.}) exact.push_back({10000, signal + 5, 2*signal + 9});
+            auto fit = bm3d::fit_noise(exact, 5);
+            check(std::abs(fit.model.gain - 2) < 1e-9 && std::abs(fit.model.read_sigma - 3) < 1e-9, "linear noise fit mismatch");
+            exact[3].variance += 1000;
+            fit = bm3d::fit_noise(exact, 5);
+            check(std::abs(fit.model.gain - 2) < .1 && std::abs(fit.model.read_sigma - 3) < .1, "outlier dominated robust fit");
+            std::vector<bm3d::FlatObservation> measured;
+            unsigned seed = 110;
+            for (float signal : {0.f, 2.f, 10.f, 40.f, 100.f})
+                measured.push_back(bm3d::flat_observation(bm3d::simulate_noise(std::vector<float>(10000, signal), {1.7, 2., 5.}, seed++)));
+            fit = bm3d::fit_noise(measured, 5);
+            check(std::abs(fit.model.gain - 1.7) < .12, "measured gain inaccurate");
+            check(std::abs(fit.model.read_sigma - 2) < .15, "measured read noise inaccurate");
+            const auto held = bm3d::sample_moments(bm3d::simulate_noise(std::vector<float>(15000, 70), {1.7, 2., 5.}, 999));
+            check(std::abs(fit.model.variance(70) / held.variance - 1) < .06, "held-out variance prediction inaccurate");
+        });
+        test("calibration boundaries and identifiability", [] {
+            const auto fit = bm3d::fit_noise({{1000,0,4},{1000,10,4},{1000,20,4}});
+            check(fit.gain_at_boundary && std::abs(fit.model.read_sigma - 2) < 1e-10, "Gaussian boundary fit failed");
+            rejects([] { bm3d::fit_noise({{100,2,4},{100,2,4},{100,2,4}}); });
+            rejects([] { bm3d::fit_noise({{1,0,1},{100,1,2},{100,2,3}}); });
+            rejects([] { bm3d::fit_noise({{100,0,-1},{100,1,2},{100,2,3}}); });
         });
         std::cout << "PASS " << count << " noise-contract cases\n";
     } catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }
